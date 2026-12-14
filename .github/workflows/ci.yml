@@ -16,9 +16,8 @@
 # outputs/ci-archive/.
 #
 # Runner: ubuntu-24.04, pinned so a silent ubuntu-latest image move cannot
-# break CI (Playwright and bash 5.3 broke on 26.04). This is a documented
-# exception to the workspace `runs-on: self-hosted` policy; see
-# .claude/rules/devops.md.
+# break CI (Playwright and bash 5.3 broke on 26.04). Documented exception to the
+# workspace `runs-on: self-hosted` policy; see .claude/rules/devops.md.
 # Rationale: third-party-org repo (GRIDAPPSD), test-only CI (no deploy,
 # no secrets, no docker push). Self-hosted is reserved for projects with
 # deploy-bearing CI.

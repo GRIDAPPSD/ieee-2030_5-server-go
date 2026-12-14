@@ -15,8 +15,10 @@
 # into the Knowledge workspace at projects/ieee-2030_5-go/artifacts/
 # outputs/ci-archive/.
 #
-# Runner: ubuntu-latest. This is a documented exception to the
-# workspace `runs-on: self-hosted` policy; see .claude/rules/devops.md.
+# Runner: ubuntu-24.04, pinned so a silent ubuntu-latest image move cannot
+# break CI (Playwright and bash 5.3 broke on 26.04). This is a documented
+# exception to the workspace `runs-on: self-hosted` policy; see
+# .claude/rules/devops.md.
 # Rationale: third-party-org repo (GRIDAPPSD), test-only CI (no deploy,
 # no secrets, no docker push). Self-hosted is reserved for projects with
 # deploy-bearing CI.
@@ -58,7 +60,7 @@ permissions:
 jobs:
   ci:
     name: build / vet / lint / test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       # No GOPRIVATE here (dropped with the App-token mint): safe only
@@ -203,7 +205,7 @@ jobs:
   # tarball to the durable store it owns.
   csip:
     name: csip harness (hooks=${{ matrix.hooks }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: ci
     strategy:
@@ -382,7 +384,7 @@ jobs:
 
   ui-drift-check:
     name: Admin UI dist drift check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     # No App token here: `make ui-check` runs npm and a local `git
     # status`, and never resolves a Go module, so this job needs no
@@ -413,7 +415,7 @@ jobs:
 
   e2e:
     name: Playwright e2e suite
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     # No `needs: ci`: e2e/global-setup.ts builds sep2server itself with a
     # direct `go build`, not through the `ci` job's `make build`, so
@@ -501,7 +503,7 @@ jobs:
 
   gofmt:
     name: gofmt check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     # No App token here: gofmt -l only reads and parses the local tree,
     # it never resolves a Go module or touches network.
@@ -538,7 +540,7 @@ jobs:
 
   vendor-integrity:
     name: Vendored tree integrity
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     # #691: nothing else in this workflow compares vendor/ bytes against the
     # module they claim to be. go mod verify only checks whatever happens to

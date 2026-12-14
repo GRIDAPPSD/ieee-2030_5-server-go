@@ -32,7 +32,13 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Parameter expansion, not dirname: a minimal PATH may lack it, and bash 5.3
+# makes the resulting cd "" an error where 5.2 ignored it.
+if [[ "${BASH_SOURCE[0]}" == */* ]]; then
+  SCRIPT_DIR="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
+else
+  SCRIPT_DIR="$(pwd)"
+fi
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 # shellcheck source=scripts/ci-local/lib/ci-local-targets.sh
 source "${CI_LOCAL_TARGETS_LIB:-${SCRIPT_DIR}/lib/ci-local-targets.sh}"

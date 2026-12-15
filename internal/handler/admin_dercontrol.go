@@ -402,7 +402,7 @@ type derControlLog struct {
 }
 
 func (l *derControlLog) add(key string, value any) {
-	l.attrs = append(l.attrs, key, logsafe.Any(value))
+	l.attrs = append(l.attrs, key, value)
 }
 
 func (l *derControlLog) addControl(scope dercontrol.Scope, ctrl sep2.DERControl) {
@@ -455,11 +455,15 @@ func (h *AdminDERControlHandler) log(r *http.Request, level slog.Level, msg, eve
 	auditLog(h.logger(), r, level, msg, event, attrs)
 }
 
-// auditLog is the one builder of an audit line's base fields. The address is
-// passed through logsafe.Str, since a client can shape it on some transports.
+// auditLog is the one builder of an audit line and the one place its values
+// are escaped, so a caller passes values raw and cannot forget. Escaping is
+// not idempotent, so a caller must not pre-escape.
 func auditLog(lg *slog.Logger, r *http.Request, level slog.Level, msg, event string, attrs []any) {
-	base := []any{"event", event, "remote_addr", logsafe.Str(r.RemoteAddr), "admission", auth.AdmissionPath(r)}
-	lg.Log(r.Context(), level, msg, append(base, attrs...)...)
+	all := append([]any{"event", event, "remote_addr", r.RemoteAddr, "admission", auth.AdmissionPath(r)}, attrs...)
+	for i := 1; i < len(all); i += 2 {
+		all[i] = logsafe.Any(all[i])
+	}
+	lg.Log(r.Context(), level, msg, all...)
 }
 
 // DERControlIncomplete is the 500 body when a write failed and could not be
@@ -480,10 +484,10 @@ func (h *AdminDERControlHandler) incomplete(w http.ResponseWriter, r *http.Reque
 	h.log(r, slog.LevelError, "admin: DER control write could not be undone", "der_control_"+op+"_incomplete", []any{
 		"code", refuseInternal.code,
 		"cause", "undo_incomplete",
-		"mrid", logsafe.Str(undo.MRID),
-		"href", logsafe.Str(href),
-		"program_href", logsafe.Str(undo.Scope.ProgramHref()),
-		"undo_step", logsafe.Str(string(undo.Step)),
+		"mrid", undo.MRID,
+		"href", href,
+		"program_href", undo.Scope.ProgramHref(),
+		"undo_step", string(undo.Step),
 		"control_kept", undo.ControlKept,
 		"lifecycle_kept", undo.LifecycleKept,
 		"unreverted_ids", undo.UnrevertedIDs,
@@ -1041,7 +1045,7 @@ func (h *AdminDERControlHandler) loadDevice(w http.ResponseWriter, r *http.Reque
 // failed operation and route the mux pattern; the store's error text is not
 // logged because it may carry a request-derived id.
 func (h *AdminDERControlHandler) internal(w http.ResponseWriter, r *http.Request, step string) {
-	h.log(r, slog.LevelError, "admin: DER control read failed", "der_control_read_failed", []any{"step", step, "route", logsafe.Str(r.Pattern)})
+	h.log(r, slog.LevelError, "admin: DER control read failed", "der_control_read_failed", []any{"step", step, "route", r.Pattern})
 	writeError(w, refuseInternal.status, refuseInternal.message)
 }
 

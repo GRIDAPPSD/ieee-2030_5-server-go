@@ -94,13 +94,8 @@ func TestFRWriteLogEscapesStrings(t *testing.T) {
 	var l frWriteLog
 	l.add("principal", "a\r\nevent=forged")
 	l.add("n", 7)
-	want := []any{"principal", `a\r\nevent=forged`, "n", 7}
-	if len(l.attrs) != len(want) {
-		t.Fatalf("attrs = %v, want %v", l.attrs, want)
-	}
-	for i := range want {
-		if l.attrs[i] != want[i] {
-			t.Errorf("attrs[%d] = %#v, want %#v", i, l.attrs[i], want[i])
-		}
+	_, rec := captureAudit(t, l.attrs)
+	if rec["principal"] != `a\r\nevent=forged` || rec["n"] != float64(7) {
+		t.Errorf("principal = %#v, n = %#v, want the string escaped and the number kept", rec["principal"], rec["n"])
 	}
 }

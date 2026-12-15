@@ -158,8 +158,8 @@ type frCancelBody struct {
 	Reason *string `json:"reason"`
 }
 
-// frWriteLog gathers one write's audit line. Every string is passed through
-// logsafe.Str, and the reason is never added.
+// frWriteLog gathers one write's audit line; auditLog escapes its values, and
+// the reason is never added.
 type frWriteLog struct {
 	attrs []any
 	// fault logs a refusal at ERROR: the client's answer stands, but the
@@ -168,9 +168,6 @@ type frWriteLog struct {
 }
 
 func (l *frWriteLog) add(key string, value any) {
-	if s, ok := value.(string); ok {
-		value = logsafe.Str(s)
-	}
 	l.attrs = append(l.attrs, key, value)
 }
 

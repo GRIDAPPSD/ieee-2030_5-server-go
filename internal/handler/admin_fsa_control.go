@@ -201,7 +201,7 @@ func (h *AdminFSAControlHandler) HandleCreate() http.HandlerFunc {
 		var audit derControlLog
 		addBaseToLog(&audit, res.Control)
 		ch.log(r, slog.LevelInfo, "admin: FSA DER control created", "der_fsa_control_created", append(audit.attrs,
-			"mrid", logsafe.Str(rec.MRID), "fsa", logsafe.Str(fsaID), "template", logsafe.Str(t.ID), "copies", len(res.Copies)))
+			"mrid", rec.MRID, "fsa", fsaID, "template", t.ID, "copies", len(res.Copies)))
 		notified, persisted := h.createdFlags()
 		writeJSON(w, http.StatusCreated, FSAControlCreated{
 			FSAControlView:        h.view(ctx, fsaID, rec, devices, sep2time.Now().Unix()),
@@ -439,7 +439,7 @@ func (h *AdminFSAControlHandler) HandleCancel() http.HandlerFunc {
 			return
 		}
 		ch.log(r, slog.LevelInfo, "admin: FSA DER control cancelled", "der_fsa_control_cancelled", []any{
-			"mrid", logsafe.Str(rec.MRID), "fsa", logsafe.Str(fsaID), "template", logsafe.Str(t.ID), "copies", res.copies})
+			"mrid", rec.MRID, "fsa", fsaID, "template", t.ID, "copies", res.copies})
 		writeJSON(w, http.StatusOK, h.view(ctx, fsaID, res.rec, res.devices, sep2time.Now().Unix()))
 	}
 }

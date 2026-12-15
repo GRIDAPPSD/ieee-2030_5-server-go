@@ -1179,7 +1179,7 @@ func registerDERRoutes(mux routeRegistrar, stores *Stores) {
 	servedDefaults := devicelog.NewServedStore(defaultDERControls, func(c sep2.DefaultDERControl) string { return c.MRID })
 
 	dercap, derg, ders, dera := coreder.DERSingletonHandlers(
-		derCapabilities, derSettings, derStatuses, derAvailabilities,
+		derCapabilities, derSettings, derStatuses, derAvailabilities, derExists(stores.DERs),
 	)
 
 	// Which DER sub-resource links this router is permitted to advertise, per
@@ -1241,6 +1241,9 @@ func registerDERRoutes(mux routeRegistrar, stores *Stores) {
 		mux.HandleFunc("GET /edev/{id}/der/{derId}/upt", associatedUsagePointHandler(stores.DERs, stores.UsagePoints))
 	}
 
+	// The four sub-resources are gated on the DER being stored inside their
+	// handlers: a first write under an existing DER creates the singleton, and
+	// any request under a DER that is not stored answers 404.
 	mux.HandleFunc("GET /edev/{id}/der/{derId}/dercap", dercap)
 	mux.HandleFunc("PUT /edev/{id}/der/{derId}/dercap", dercap)
 	mux.HandleFunc("GET /edev/{id}/der/{derId}/derg", derg)
@@ -2039,8 +2042,14 @@ func registerNewFunctionSetRoutes(mux routeRegistrar, stores *Stores, pen *uint3
 				inner, coreflowrsv.BuildResponseList, 900,
 			)(w, r)
 		})
-		mux.HandleFunc("POST /rsps/{rspsId}/rsp", coreflowrsv.HandlePostResponse(devicelog.NewResponseStore(responses, identity), responseSenderAuthorizer(identity, stores.EndDeviceManagers)))
+		// POST and DELETE share one decorated store and one authorizer: the
+		// device log records what a device posted or removed, and a Response
+		// is deleted only by whom it could have been posted for.
+		loggedResponses := devicelog.NewResponseStore(responses, identity)
+		authorizeResponse := responseSenderAuthorizer(identity, stores.EndDeviceManagers)
+		mux.HandleFunc("POST /rsps/{rspsId}/rsp", coreflowrsv.HandlePostResponse(loggedResponses, authorizeResponse))
 		mux.HandleFunc("GET /rsps/{rspsId}/rsp/{rspId}", coreresponse.HandleResponse(responses))
+		mux.HandleFunc("DELETE /rsps/{rspsId}/rsp/{rspId}", coreflowrsv.HandleDeleteResponse(loggedResponses, authorizeResponse))
 	}
 }
 

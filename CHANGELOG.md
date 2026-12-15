@@ -7,6 +7,95 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-15
+
+This entry covers `v0.20.0..v0.21.0` (19 merged pull requests). It is a MINOR
+release under the 0.x carve-out: eleven `feature` changes add 27 routes and
+methods, and the range changes DER PUT behavior, the exported
+`assembly.Stores`, `assembly.ReaderStores` and `der.DERSingletonHandlers`
+signatures and the subscription store contract (`breaking`, see Changed).
+`ieee-2030_5-core-go` moves from v0.32.0 to v0.33.0.
+
+### Added
+
+- `GET /msg/{id}/acttm` lists the text messages active at request time for a
+  messaging program, with the list's paging applied to the filtered set, and
+  each program advertises `ActiveTextMessageListLink` with a live count (#1261).
+- The metering reading-set hierarchy under a usage point: the MeterReading
+  instance, `/rs`, `/rs/{id}`, `/rs/{id}/r`, `/rs/{id}/r/{id}` and `/rt`, listed
+  in the order IEEE 2030.5 section 10.4.2 Table 39 specifies (#1251).
+- `GET`, `HEAD` and `PUT` on a subscription instance. The owner may use all
+  three; a subscription created under another EndDevice answers 404, another
+  device's path answers 403, and a manager may read but not PUT (#1267).
+- `DELETE` on DeviceStatus, and `PUT` on a LogEvent instance, which replaces an
+  existing event only and writes a device-log line (#1264).
+- `DELETE` on a FlowReservationRequest once every response to it has ended; a
+  request with a live response, or none yet, answers 409 and is kept (#1264).
+- `DELETE` on a Response in the response function set, by the device it names or
+  that device's current manager (#1264).
+- `GET /mup/{id}/mr/{mrId}` serves the Location a mirror meter reading POST
+  returns (#1266).
+- A manager certificate may `PUT` ReadingType and Reading, and `DELETE`
+  UsagePoint, MeterReading, ReadingSet and Reading, under `/upt`; a plain device
+  gets 403 (#1273).
+- `<program>/dc` serves the DER curve list for a program, and a DER serves
+  `/derp`, `/cdp` and `/upt`. `/derp` is advertised on every DER, `/cdp` and
+  `/upt` only where the stored DER carries the link (#1262).
+- `POST /ntfy` accepts a Notification from a registered device and records it
+  in that device's log (#1250).
+- `GET` and `HEAD /dc/{dcId}`, so the curve links a DERControl carries resolve
+  (#1316).
+
+### Changed
+
+- **Breaking, DER PUT.** The DER instance `PUT` is update-only: a PUT to an id
+  with no stored DER answers 404 and creates nothing (it was an upsert that took
+  its href from the request path), and no protocol route creates a DER: the
+  server seeds the one at id 1. The `/dercap`, `/derg`, `/ders` and `/dera`
+  PUTs now require the parent DER, answer 404 under a missing one, and stamp the
+  stored href from the request path (#1311, #1323).
+- **Breaking, exported Go surface.** `assembly.Stores.ReadingTypes` is now a
+  `store.ScopedStore[sep2.ReadingType]` (it was a `ResourceStore`), and
+  `assembly.Stores` gains `ReadingSets`; a caller that builds `Stores` must
+  supply both, and an unsupplied `ReadingSets` makes the reading-set routes
+  answer 500. `assembly.ReaderStores` changes the same way, with
+  `ScopedReader` types (#1251). `der.DERSingletonHandlers` takes a required
+  `derExists func(r *http.Request) error` parameter (#1323).
+- **Breaking, subscription store contract.** The optional
+  `subscription.SubscriptionWriter` interface now requires
+  `DeleteIfNotificationURI(ctx, id, uri)` where it required `Delete(ctx, id)`.
+  A store that only has `Delete` no longer satisfies it and gets the log-and-leave
+  behavior after a receiver's 4xx; `*memory.SubscriptionStore` satisfies it
+  (#1267).
+- `ieee-2030_5-core-go` moves from v0.32.0 to v0.33.0. A DrResponse POST is
+  still refused with 400 until its demand response values are stored (#1260).
+- `der.DERLinkPolicy` gains `AssociatedPrograms`, `CurrentProgram` and
+  `AssociatedUsagePoint`; only a positional literal of it breaks (#1262).
+- Routes that answered 405 on an instance or sub-resource now reach their
+  handlers (#1250, #1251, #1261, #1262, #1264, #1266, #1267, #1273, #1316); a
+  deployment whose ACL or tests assumed the 405 sees the handler's answer.
+- Audit log lines pass every attribute value through `logsafe.Any`, so
+  client-controlled values cannot put CR or LF into an audit line (#1340).
+
+### Fixed
+
+- A DER sub-resource PUT under a missing DER no longer creates a record, and a
+  PUT whose path holds an encoded separator no longer stores a href other than
+  the request path (#1323, #1311).
+- Audit lines no longer carry raw CR, LF or an unescaped backslash from
+  request values (#1340).
+
+### Tests and internal
+
+- The WADL sweep sends schema-valid bodies for DER program, control and curve
+  writes (#1274).
+- The WADL ratchet is one exact entry per WADL resource, so parallel changes
+  edit different lines (#1318).
+- One program write owner, `derwrite.Owner`, holds the lock the admin DER
+  handlers shared; no behavior change (#1274).
+- Every Linux CI job pins `ubuntu-24.04`, and the ci-local scripts no longer
+  need `dirname` on PATH (#1336).
+
 ## [0.20.0] - 2026-11-10
 
 This entry covers `v0.19.0..v0.20.0` (12 merged pull requests). It is a MINOR
@@ -1237,4 +1326,5 @@ read both releases first.
 [0.18.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.17.0...v0.18.0
 [0.19.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.18.0...v0.19.0
 [0.20.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.19.0...v0.20.0
-[Unreleased]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.20.0...HEAD
+[0.21.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.20.0...v0.21.0
+[Unreleased]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.21.0...HEAD

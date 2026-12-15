@@ -460,10 +460,36 @@ func (h *AdminDERControlHandler) log(r *http.Request, level slog.Level, msg, eve
 // not idempotent, so a caller must not pre-escape.
 func auditLog(lg *slog.Logger, r *http.Request, level slog.Level, msg, event string, attrs []any) {
 	all := append([]any{"event", event, "remote_addr", r.RemoteAddr, "admission", auth.AdmissionPath(r)}, attrs...)
-	for i := 1; i < len(all); i += 2 {
-		all[i] = logsafe.Any(all[i])
+	for i := 0; i < len(all); {
+		if a, ok := all[i].(slog.Attr); ok {
+			all[i] = escapeAttr(a)
+			i++
+			continue
+		}
+		if i+1 < len(all) {
+			all[i+1] = logsafe.Any(all[i+1])
+		}
+		i += 2
 	}
 	lg.Log(r.Context(), level, msg, all...)
+}
+
+// escapeAttr escapes the text a slog.Attr carries, groups included.
+func escapeAttr(a slog.Attr) slog.Attr {
+	switch a.Value.Kind() {
+	case slog.KindString:
+		return slog.String(a.Key, logsafe.Str(a.Value.String()))
+	case slog.KindAny:
+		return slog.Any(a.Key, logsafe.Any(a.Value.Any()))
+	case slog.KindGroup:
+		g := a.Value.Group()
+		out := make([]any, len(g))
+		for i, ga := range g {
+			out[i] = escapeAttr(ga)
+		}
+		return slog.Group(a.Key, out...)
+	}
+	return a
 }
 
 // DERControlIncomplete is the 500 body when a write failed and could not be

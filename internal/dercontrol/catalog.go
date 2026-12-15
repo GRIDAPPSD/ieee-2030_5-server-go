@@ -10,7 +10,6 @@ import (
 
 	"github.com/GRIDAPPSD/ieee-2030_5-core-go/pkg/sep2"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/dercontrol/dercurve"
-	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/logsafe"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store"
 )
 
@@ -664,7 +663,7 @@ func curveKind(curveType uint8) kind[string, sep2.DERCurveLink, CurveLinkView] {
 			return v.Href
 		},
 		baseView: func(v sep2.DERCurveLink) CurveLinkView { return CurveLinkView(v) },
-		log:      func(v sep2.DERCurveLink) []LogAttr { return []LogAttr{{"curve", logsafe.Str(v.Href)}} },
+		log:      func(v sep2.DERCurveLink) []LogAttr { return []LogAttr{{"curve", v.Href}} },
 	}
 }
 

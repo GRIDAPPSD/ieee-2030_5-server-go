@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -172,6 +173,8 @@ type stringerVal struct{ s string }
 
 func (v stringerVal) String() string { return v.s }
 
+type textKind string
+
 func TestAny(t *testing.T) {
 	if got := Any("a\nb"); got != `a\nb` {
 		t.Errorf("string: got %v", got)
@@ -192,8 +195,17 @@ func TestAny(t *testing.T) {
 	if got := Any(true); got != true {
 		t.Errorf("bool: got %#v", got)
 	}
-	if got := Any(struct{ A string }{"x\ny"}); got != `{x\ny}` {
-		t.Errorf("struct: got %#v", got)
+	if got := Any(struct{ A string }{"x\ny"}); got != (struct{ A string }{"x\ny"}) {
+		t.Errorf("struct: got %#v, want it unchanged", got)
+	}
+	if got, ok := Any([]float64{1, 2.5}).([]float64); !ok || len(got) != 2 || got[1] != 2.5 {
+		t.Errorf("[]float64: got %#v, want the slice unchanged", got)
+	}
+	if got := Any(2 * time.Second); got != 2*time.Second {
+		t.Errorf("Duration: got %#v, want a Duration, not the text 2s", got)
+	}
+	if got := Any(textKind("a\nb")); got != `a\nb` {
+		t.Errorf("named string type: got %#v", got)
 	}
 	if got := Any(nil); got != nil {
 		t.Errorf("nil: got %#v", got)

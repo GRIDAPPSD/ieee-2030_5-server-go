@@ -10,6 +10,7 @@ package logsafe
 
 import (
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"unicode"
@@ -73,9 +74,10 @@ func Quote(s string) string {
 }
 
 // Any returns v made safe to hand to a structured log call as a value: text,
-// errors, string slices and anything with a String method come back as
-// escaped strings (the slice elementwise), numbers and bools unchanged, and
-// every other type as the escaped text fmt prints for it.
+// errors, string slices and Stringers whose underlying type is text come back
+// as escaped strings (the slice elementwise). Every other value keeps its
+// type, so a number, a duration or a slice of numbers still reaches the
+// handler as one and stays summable by a log consumer.
 func Any(v any) any {
 	switch x := v.(type) {
 	case nil:
@@ -90,12 +92,21 @@ func Any(v any) any {
 			out[i] = Str(e)
 		}
 		return out
-	case fmt.Stringer:
-		return Str(fmt.Sprint(x))
-	case bool, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
-		return x
 	}
-	return Str(fmt.Sprint(v))
+	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.String {
+		return Str(rv.String())
+	}
+	if s, ok := v.(fmt.Stringer); ok && !isNumberKind(rv.Kind()) {
+		return Str(fmt.Sprint(s))
+	}
+	return v
+}
+
+// isNumberKind keeps a Stringer such as time.Duration a number: its String
+// output carries nothing a client chose.
+func isNumberKind(k reflect.Kind) bool {
+	return k >= reflect.Bool && k <= reflect.Float64
 }
 
 // Err returns Str of the error as fmt prints it, so a nil error and a typed

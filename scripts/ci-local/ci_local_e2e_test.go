@@ -519,3 +519,61 @@ func TestCILocalEndToEnd_ToolchainMismatchFailsTheRun(t *testing.T) {
 		t.Fatalf("gate loop ran despite the toolchain mismatch; output=%s", res.output)
 	}
 }
+
+// TestCILocalEndToEnd_ResolvesOwnDirWithoutDirname runs a copy of the
+// scripts from a different working directory, with no dirname on PATH and
+// no CI_LOCAL_TARGETS_LIB override, so the lib can only be found if
+// SCRIPT_DIR is resolved correctly. A dirname-based resolution silently
+// falls back to the cwd on bash 5.2 and errors on bash 5.3 (Ubuntu 26.04);
+// either way the lib is not found and this fails.
+func TestCILocalEndToEnd_ResolvesOwnDirWithoutDirname(t *testing.T) {
+	t.Parallel()
+	targets := []string{"always-pass"}
+	prereqs := map[string]string{"always-pass": "none"}
+	dir := t.TempDir()
+	repo := newScratchRepo(t, "")
+	workflow := writeScratchWorkflow(t, dir, targets)
+
+	layout := filepath.Join(t.TempDir(), "scripts", "ci-local")
+	if err := os.MkdirAll(filepath.Join(layout, "lib"), 0o755); err != nil {
+		t.Fatalf("mkdir layout: %v", err)
+	}
+	src := filepath.Join(repoRoot(t), "scripts", "ci-local")
+	for _, name := range []string{"ci-local.sh", "ci-local-drift-check.sh"} {
+		data, err := os.ReadFile(filepath.Join(src, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(layout, name), data, 0o755); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	scratchLib := writeScratchLib(t, dir, targets, prereqs)
+	libData, err := os.ReadFile(scratchLib)
+	if err != nil {
+		t.Fatalf("read scratch lib: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(layout, "lib", "ci-local-targets.sh"), libData, 0o644); err != nil {
+		t.Fatalf("write layout lib: %v", err)
+	}
+
+	stubPath := writeStubPathWithout(t, "")
+	if _, err := os.Lstat(filepath.Join(stubPath, "dirname")); err == nil {
+		t.Fatal("stub PATH unexpectedly provides dirname; the test would not prove independence from it")
+	}
+
+	cmd := exec.Command(filepath.Join(layout, "ci-local.sh"))
+	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(),
+		"CI_LOCAL_REPO_ROOT="+repo,
+		"CI_LOCAL_WORKFLOW_FILE="+workflow,
+		"PATH="+stubPath,
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("ci-local.sh failed without dirname on PATH: %v; output=%s", err, out)
+	}
+	if !strings.Contains(string(out), "CI_LOCAL_RESULT=PASS") {
+		t.Fatalf("output missing CI_LOCAL_RESULT=PASS; output=%s", out)
+	}
+}

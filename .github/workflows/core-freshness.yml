@@ -68,7 +68,7 @@ permissions:
 jobs:
   staleness-check:
     name: Core pin staleness check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       GOPRIVATE: github.com/GRIDAPPSD/*
@@ -371,7 +371,7 @@ jobs:
 
   conformance-vs-core-main:
     name: CSIP conformance against core main
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       GOPRIVATE: github.com/GRIDAPPSD/*

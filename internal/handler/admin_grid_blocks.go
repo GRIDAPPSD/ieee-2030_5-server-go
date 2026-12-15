@@ -13,7 +13,6 @@ import (
 	"github.com/GRIDAPPSD/ieee-2030_5-core-go/pkg/sep2"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/commitment"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/dercontrol"
-	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/logsafe"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/sep2srv/handlers/sep2time"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store/memory"
@@ -531,24 +530,24 @@ func (h *AdminGridRequestHandler) cancel(oneRow bool) http.HandlerFunc {
 				// Every share is tried: one failing copy must not leave the
 				// shares after it live.
 				out.Failed = append(out.Failed, GridFailedShare{Row: g.Row, AggregatorLFDI: g.AggregatorLFDI, MRID: gc.rec.MRID, Reason: cancelFailReason(err)})
-				failedMRIDs = append(failedMRIDs, logsafe.Str(gc.rec.MRID))
+				failedMRIDs = append(failedMRIDs, gc.rec.MRID)
 				causes = append(causes, err)
 				continue
 			}
 			out.Cancelled = append(out.Cancelled, GridCancelledShare{Row: g.Row, AggregatorLFDI: g.AggregatorLFDI, MRID: gc.rec.MRID, Copies: res.copies})
-			mrids = append(mrids, logsafe.Str(gc.rec.MRID))
+			mrids = append(mrids, gc.rec.MRID)
 		}
 		if len(out.Failed) > 0 {
 			out.Retry = "/api/derms/grid-requests/" + batch + "/cancel"
 			out.Error = fmt.Sprintf("%d of %d shares could not be cancelled; each listed share is still live or only partly cancelled. "+
 				"Repeat POST %s: it skips the shares already cancelled and finishes the rest", len(out.Failed), len(out.Failed)+len(out.Cancelled), out.Retry)
 			ch.log(r, slog.LevelError, "admin: DERMS grid request cancel left shares live", "der_grid_request_cancel_failed", []any{
-				"batch", logsafe.Str(batch), "row", row, "cancelled_mrids", mrids, "failed_mrids", failedMRIDs, "error", logsafe.Err(errors.Join(causes...))})
+				"batch", batch, "row", row, "cancelled_mrids", mrids, "failed_mrids", failedMRIDs, "error", errors.Join(causes...)})
 			writeJSON(w, http.StatusInternalServerError, out)
 			return
 		}
 		ch.log(r, slog.LevelInfo, "admin: DERMS grid request cancelled", "der_grid_request_cancelled", []any{
-			"batch", logsafe.Str(batch), "row", row, "shares", len(mrids), "mrids", mrids})
+			"batch", batch, "row", row, "shares", len(mrids), "mrids", mrids})
 		writeJSON(w, http.StatusOK, out)
 	}
 }

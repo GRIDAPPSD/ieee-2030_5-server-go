@@ -15,7 +15,6 @@ import (
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/commitment"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/dercontrol"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/fsaprogram"
-	"github.com/GRIDAPPSD/ieee-2030_5-server-go/internal/logsafe"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/sep2srv/handlers/sep2time"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store/memory"
@@ -970,10 +969,10 @@ func (h *AdminGridRequestHandler) incomplete(w http.ResponseWriter, r *http.Requ
 		route := "/api/fsas/" + f.fsaID + "/der-programs/" + f.tmplID + "/controls/" + undo.ID + "/cancel"
 		out.Kept = append(out.Kept, GridKeptControl{Row: s.row + 1, AggregatorLFDI: f.lfdi, FSA: f.fsaID, Program: f.tmplID,
 			ID: undo.ID, MRID: undo.MRID, OnDevices: undo.ControlKept, CancelHref: route})
-		mrids = append(mrids, logsafe.Str(undo.MRID))
+		mrids = append(mrids, undo.MRID)
 	}
 	ch.log(r, slog.LevelError, "admin: DERMS grid request left shares after a failed undo", "der_grid_request_incomplete", []any{
-		"code", refuseInternal.code, "batch", logsafe.Str(batch), "kept_mrids", mrids, "on_devices", onDevices})
+		"code", refuseInternal.code, "batch", batch, "kept_mrids", mrids, "on_devices", onDevices})
 	writeJSON(w, http.StatusInternalServerError, out)
 }
 
@@ -1068,11 +1067,11 @@ func (h *AdminGridRequestHandler) logCreated(r *http.Request, out GridRequestCre
 		requested[n], encoded[n] = row.RequestedW, row.EncodedW
 		for _, s := range row.Shares {
 			if s.Control != nil {
-				mrids = append(mrids, logsafe.Str(s.Control.MRID))
+				mrids = append(mrids, s.Control.MRID)
 			}
 		}
 	}
 	h.Controls.Controls.log(r, slog.LevelInfo, "admin: DERMS grid request created", "der_grid_request_created", []any{
-		"batch", logsafe.Str(out.Batch), "rows", len(out.Rows), "controls", len(mrids),
+		"batch", out.Batch, "rows", len(out.Rows), "controls", len(mrids),
 		"requested_w", requested, "encoded_w", encoded, "mrids", mrids})
 }

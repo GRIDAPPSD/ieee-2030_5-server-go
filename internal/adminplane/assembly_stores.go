@@ -20,6 +20,10 @@ const (
 	AdminSessionAbsoluteTimeout = 8 * time.Hour
 )
 
+// TLSModeCCM8 is the wire mode the admin dashboard reports: the protocol
+// listener runs AES-CCM-8 only, for the standalone server and an embedder alike.
+const TLSModeCCM8 = "CCM-8"
+
 // StoresFromAssembly holds the same store instances the protocol router
 // serves as the admin plane's Stores, so both planes read and write one set.
 // The config-derived fields (edition, PEN, deadlines, notifier) are left for

@@ -30,13 +30,10 @@ var controlWritePatterns = []string{
 	"POST /api/derms/flow-reservations/{edevId}/{frqId}/cancel",
 }
 
-// baseConfig mounts every admin route family: NewStores wires all of them
-// but the DER control routes, which need the concrete DER control store.
+// baseConfig mounts every admin route family over the stores NewStores builds.
 func baseConfig() sep2adminplane.Config {
-	stores := sep2server.NewStores()
-	stores.DERControls = memory.NewDERControlStore()
 	return sep2adminplane.Config{
-		Stores:       stores,
+		Stores:       sep2server.NewStores(),
 		AdminKey:     testKey,
 		AllowedHosts: []string{"localhost"},
 	}

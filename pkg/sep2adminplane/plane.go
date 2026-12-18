@@ -3,6 +3,7 @@ package sep2adminplane
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -18,6 +19,8 @@ import (
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/sep2srv/activity"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/sep2srv/assembly"
 	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/sep2srv/devicelog"
+	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store"
+	"github.com/GRIDAPPSD/ieee-2030_5-server-go/pkg/store/memory"
 )
 
 // Errors New returns for a Config it refuses; test for them with errors.Is.
@@ -70,6 +73,16 @@ type Config struct {
 	// Edition is the IEEE 2030.5 edition, "2018" or "2023"; empty means
 	// "2018". It must agree with Stores.Edition2023.
 	Edition string
+	// DeviceProfiles holds the server-only name and kind of each device,
+	// keyed by LFDI, behind /api/device-profiles. Nil means an empty
+	// in-memory store, so the routes are mounted and profiles last until
+	// the process exits; pass a persistent one to keep them.
+	DeviceProfiles store.DeviceProfileStore
+	// TLSMode is the cipher label /dashboard/data reports. Empty means
+	// "CCM-8", the only mode core's protocol listener runs. It is a display
+	// label the plane cannot check against the listener, so an embedder
+	// behind a proxy or on another suite must set it.
+	TLSMode string
 	// PEN is the IANA Private Enterprise Number in the low 32 bits of every
 	// DER control mRID the plane issues. Nil or 0 leaves DER control create
 	// answering 503. New copies the value.
@@ -201,6 +214,7 @@ func New(cfg Config) (*Plane, error) {
 		StreamsDone:    streamsDone,
 		AdminKey:       cfg.AdminKey,
 		Stores:         stores,
+		TLSMode:        tlsMode(cfg.TLSMode),
 		Tickets:        auth.NewTicketStore(adminplane.AdminTicketTTL),
 		Sessions:       auth.NewSessionStore(adminplane.AdminSessionIdleTimeout, adminplane.AdminSessionAbsoluteTimeout),
 		AllowedHosts:   slices.Clone(cfg.AllowedHosts),
@@ -250,6 +264,13 @@ func adminStores(cfg Config, edition handler.SEP2Edition, deadline, grace time.D
 		return nil, fmt.Errorf("sep2adminplane: %w", err)
 	}
 	stores.Sep2Edition = edition
+	// A typed-nil store counts as unset, or the routes would mount over it.
+	if store.IsAbsent(cfg.DeviceProfiles) {
+		log.Print("sep2adminplane: no DeviceProfiles store configured; device profile edits are kept in memory and are lost on restart")
+		stores.DeviceProfiles = memory.NewDeviceProfileStore()
+	} else {
+		stores.DeviceProfiles = cfg.DeviceProfiles
+	}
 	// A copy, so the caller cannot change the PEN after the zero check.
 	if cfg.PEN != nil && *cfg.PEN != 0 {
 		pen := *cfg.PEN
@@ -263,6 +284,15 @@ func adminStores(cfg Config, edition handler.SEP2Edition, deadline, grace time.D
 		stores.AdminNotifier = cfg.Notifier
 	}
 	return stores, nil
+}
+
+// tlsMode is the label the dashboard reports: the configured one, or CCM-8.
+func tlsMode(configured string) string {
+	configured = strings.TrimSpace(configured)
+	if configured == "" {
+		return adminplane.TLSModeCCM8
+	}
+	return configured
 }
 
 // resolveEdition maps Config.Edition onto the handler's edition and refuses

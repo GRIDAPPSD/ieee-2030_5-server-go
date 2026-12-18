@@ -88,7 +88,7 @@ const (
 	// the startup banner. Named rather than inlined so a revert to the
 	// retired "GCM" value is caught by TestCCMOnlyTLSMode instead of only by
 	// the tests that already feed the literal in directly.
-	ccmOnlyTLSMode = "CCM-8"
+	ccmOnlyTLSMode = adminplane.TLSModeCCM8
 )
 
 // startNotifier runs the notification manager until its ctx is cancelled. A

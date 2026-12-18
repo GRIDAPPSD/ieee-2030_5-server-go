@@ -20,6 +20,10 @@ import (
 // own set and passes it as [Config.Stores]; this is the baseline that makes
 // the simple case a one-liner.
 //
+// DERControls is a *memory.DERControlStore because the admin plane mounts its
+// DER control routes only over that type, which carries the mRID index the
+// issuer needs.
+//
 // MirrorUsagePoints is in memory here too: this baseline names no data
 // directory, so there is no path to persist to. A consumer that wants mirrors to
 // survive a restart builds that store with memory.NewPersistentStore and passes
@@ -48,7 +52,7 @@ func NewStores() *assembly.Stores {
 		DERStatuses:              memory.NewDERStatusSinceStore(memory.NewScopedStore[sep2.DERStatus](), nil),
 		DERAvailabilities:        memory.NewDERAvailabilitySinceStore(memory.NewScopedStore[sep2.DERAvailability](), nil),
 		DERPrograms:              memory.NewDERProgramStore(),
-		DERControls:              memory.NewScopedStore[sep2.DERControl](),
+		DERControls:              memory.NewDERControlStore(),
 		DefaultDERControls:       memory.NewScopedStore[sep2.DefaultDERControl](),
 		DERCurves:                memory.NewStore[sep2.DERCurve](),
 		DERControlLifecycles:     memory.NewScopedStore[dercontrol.LifecycleRecord](),

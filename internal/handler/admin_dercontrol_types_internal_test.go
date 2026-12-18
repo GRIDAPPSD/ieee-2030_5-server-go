@@ -90,3 +90,31 @@ func TestDERControlLogAddEscapesEveryTextType(t *testing.T) {
 		t.Errorf("control: an int stays a number, got %#v", rec["count"])
 	}
 }
+
+// One word table serves every admin view; a value the table does not define
+// is "unknown", never a synthesized word.
+func TestEventStatusName_OneTableForEveryView(t *testing.T) {
+	for _, tc := range []struct {
+		s    uint8
+		want string
+	}{
+		{sep2.EventStatusScheduled, "scheduled"},
+		{sep2.EventStatusActive, "active"},
+		{sep2.EventStatusCancelled, "cancelled"},
+		{sep2.EventStatusCancelledWithRandomization, "cancelled"},
+		{sep2.EventStatusSuperseded, "superseded"},
+		{sep2.EventStatusComplete, "completed"},
+		{6, "unknown"},
+		{255, "unknown"},
+	} {
+		if got := eventStatusName(tc.s); got != tc.want {
+			t.Errorf("eventStatusName(%d) = %q, want %q", tc.s, got, tc.want)
+		}
+		if got := eventStatusOf(&sep2.EventStatus{CurrentStatus: tc.s}).Status; got != tc.want {
+			t.Errorf("flow reservation view of %d = %q, want %q", tc.s, got, tc.want)
+		}
+		if got := eventStatusView(sep2.EventStatus{CurrentStatus: tc.s, DateTime: 77}); got.Status != tc.want || got.CurrentStatus != tc.s || got.DateTime != 77 {
+			t.Errorf("eventStatusView(%d) = %+v, want status %q, currentStatus %d, dateTime 77", tc.s, got, tc.want, tc.s)
+		}
+	}
+}

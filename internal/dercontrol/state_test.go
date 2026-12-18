@@ -265,3 +265,20 @@ func TestLiveCount(t *testing.T) {
 		t.Errorf("LiveCount = %d, %v; want 3: scheduled, in force and one with no record", n, err)
 	}
 }
+
+// The stored-status rule applies only to a control read with no lifecycle
+// record: with one, the record decides and the stored status is ignored.
+func TestControlState_StoredTerminalStatusNeedsNoLifecycleRecord(t *testing.T) {
+	start := int64(2000)
+	c := sep2.DERControl{}
+	c.CreationTime = 1000
+	c.Interval = &sep2.DateTimeInterval{Start: start, Duration: 600}
+	c.EventStatus = &sep2.EventStatus{CurrentStatus: sep2.EventStatusCancelled}
+
+	if got := ControlState(c, LifecycleRecord{}, false, start+10); got != Retired {
+		t.Errorf("no record, stored cancelled: state = %v, want Retired", got)
+	}
+	if got := ControlState(c, LifecycleRecord{}, true, start+10); got != InForce {
+		t.Errorf("record present, stored cancelled: state = %v, want InForce (the record decides)", got)
+	}
+}

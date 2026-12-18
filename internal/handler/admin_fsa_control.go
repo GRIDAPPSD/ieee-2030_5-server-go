@@ -637,7 +637,8 @@ func (h *AdminFSAControlHandler) view(ctx context.Context, fsaID string, rec mem
 		cv := FSAControlCopyView{Device: dev, Href: scope.ControlHref(rec.ID)}
 		if lc, err := h.Controls.Lifecycles.Get(ctx, scope.Key(), rec.ID); err == nil {
 			st := dercontrol.DeriveStatus(now, rec.CreationTime, rec.Start, lc)
-			cv.EventStatus = &EventStatusView{CurrentStatus: st.CurrentStatus, Status: eventStatusName(st.CurrentStatus), DateTime: st.DateTime}
+			ev := eventStatusView(st)
+			cv.EventStatus = &ev
 		}
 		v.Copies = append(v.Copies, cv)
 	}

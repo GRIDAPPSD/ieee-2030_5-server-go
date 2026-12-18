@@ -52,3 +52,16 @@ func DeriveStatus(now, creationTime, start int64, lc LifecycleRecord) sep2.Event
 	}
 	return sep2.EventStatus{CurrentStatus: sep2.EventStatusActive, DateTime: effectiveStart}
 }
+
+// StoredTerminalStatus is the status an externally issued control carries on
+// itself when that status is terminal: cancelled, cancelled with
+// randomization, superseded, complete, or a value the edition reserves. A
+// control with no lifecycle record has nothing for DeriveStatus to read, so
+// this is the only account of it; a scheduled or active stored status reads
+// by timing as before. ControlState and the admin list both use this rule.
+func StoredTerminalStatus(s *sep2.EventStatus) (sep2.EventStatus, bool) {
+	if s == nil || s.CurrentStatus < sep2.EventStatusCancelled {
+		return sep2.EventStatus{}, false
+	}
+	return s.Copy(), true
+}

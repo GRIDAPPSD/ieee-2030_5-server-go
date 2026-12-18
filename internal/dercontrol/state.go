@@ -34,7 +34,7 @@ func ControlState(c sep2.DERControl, lc LifecycleRecord, haveLC bool, now int64)
 	if over(c, now) {
 		return Retired
 	}
-	if !haveLC && c.EventStatus != nil && c.EventStatus.CurrentStatus >= sep2.EventStatusCancelled {
+	if _, terminal := StoredTerminalStatus(c.EventStatus); !haveLC && terminal {
 		return Retired
 	}
 	switch DeriveStatus(now, c.CreationTime, c.Interval.Start, lc).CurrentStatus {

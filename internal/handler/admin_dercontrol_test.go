@@ -1101,3 +1101,60 @@ func TestDERControlCreate_UndoFailureWithoutControlIsPlain500(t *testing.T) {
 		t.Errorf("log = %s", out)
 	}
 }
+
+// #1349: a control with no lifecycle record reports the terminal status
+// stored on it; a non-terminal stored status keeps the derived one.
+func TestDERControlList_ExternalControlReportsStoredTerminalStatus(t *testing.T) {
+	d := newDCHarness(t, ptrU32(dcPEN))
+	ctx := context.Background()
+	d.seedProgram(t, dcDevice, "0", "1", "PROGRAM-1", 2, true)
+	start := futureStart(600)
+
+	seed := func(id string, stored uint8) {
+		t.Helper()
+		var c sep2.DERControl
+		c.MRID = strings.ToUpper(id)
+		c.Href = "/edev/0/fsa/0/derp/0/derc/" + id
+		c.CreationTime = start - 60
+		c.Interval = &sep2.DateTimeInterval{Start: start, Duration: 300}
+		c.EventStatus = &sep2.EventStatus{CurrentStatus: stored, DateTime: start - 30}
+		if err := d.controls.Create(ctx, "0/0/0", id, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("cancelled", sep2.EventStatusCancelled)
+	seed("superseded", sep2.EventStatusSuperseded)
+	seed("scheduled", sep2.EventStatusScheduled)
+
+	w := d.do(t, http.MethodGet, "/api/der/controls?device=0", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("list: %d %s", w.Code, w.Body.String())
+	}
+	var got handler.DERControlList
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	byMRID := map[string]handler.DERControlListItem{}
+	for _, c := range got.Controls {
+		byMRID[c.MRID] = c
+	}
+	for _, tc := range []struct {
+		mrid, name string
+		current    uint8
+	}{
+		{"CANCELLED", "cancelled", sep2.EventStatusCancelled},
+		{"SUPERSEDED", "superseded", sep2.EventStatusSuperseded},
+		{"SCHEDULED", "scheduled", sep2.EventStatusScheduled},
+	} {
+		c, ok := byMRID[tc.mrid]
+		if !ok || !c.IssuedExternally {
+			t.Fatalf("%s: listed %v, issuedExternally %v, want listed and external", tc.mrid, ok, c.IssuedExternally)
+		}
+		if c.EventStatus.CurrentStatus != tc.current || c.EventStatus.Status != tc.name {
+			t.Errorf("%s: currentStatus %d status %q, want %d %q", tc.mrid, c.EventStatus.CurrentStatus, c.EventStatus.Status, tc.current, tc.name)
+		}
+	}
+	if dt := byMRID["CANCELLED"].EventStatus.DateTime; dt != start-30 {
+		t.Errorf("cancelled dateTime = %d, want the stored %d", dt, start-30)
+	}
+}

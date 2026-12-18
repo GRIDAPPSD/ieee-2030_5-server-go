@@ -987,6 +987,9 @@ func (h *AdminDERControlHandler) HandleList() http.HandlerFunc {
 				if external {
 					view.IssuedExternally = true
 					view.Origin = ""
+					if st, ok := dercontrol.StoredTerminalStatus(ctrl.EventStatus); ok {
+						view.EventStatus = EventStatusView{CurrentStatus: st.CurrentStatus, Status: eventStatusName(st.CurrentStatus), DateTime: st.DateTime}
+					}
 				}
 				item := DERControlListItem{
 					DERControlView: view,
@@ -1255,10 +1258,12 @@ func eventStatusName(s uint8) string {
 		return "scheduled"
 	case sep2.EventStatusActive:
 		return "active"
-	case sep2.EventStatusCancelled:
+	case sep2.EventStatusCancelled, sep2.EventStatusCancelledWithRandomization:
 		return "cancelled"
 	case sep2.EventStatusSuperseded:
 		return "superseded"
+	case sep2.EventStatusComplete:
+		return "completed"
 	default:
 		return "unknown"
 	}

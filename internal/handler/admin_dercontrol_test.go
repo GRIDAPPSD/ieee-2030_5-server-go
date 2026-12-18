@@ -570,7 +570,7 @@ func TestDERControlList(t *testing.T) {
 	b := create("/edev/0/fsa/0/derp/1", 60)
 	other := create("/edev/1/fsa/0/derp/0", 60)
 
-	// A fixture control with no lifecycle record is not admin-issued.
+	// A fixture control with no lifecycle record is listed, marked external.
 	if err := d.controls.Create(ctx, "0/0/0", "fixture", sep2.DERControl{RandomizableEvent: sep2.RandomizableEvent{Event: sep2.Event{IdentifiedObject: sep2.IdentifiedObject{MRID: "FIXTURE"}, SubscribableResource: sep2.SubscribableResource{Resource: sep2.Resource{Href: "/edev/0/fsa/0/derp/0/derc/fixture"}}}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -598,14 +598,17 @@ func TestDERControlList(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Device != "0" || len(got.Controls) != 2 {
-		t.Fatalf("device %q controls %d, want device 0 with 2 controls: %s", got.Device, len(got.Controls), w.Body.String())
+	if got.Device != "0" || len(got.Controls) != 3 {
+		t.Fatalf("device %q controls %d, want device 0 with 3 controls: %s", got.Device, len(got.Controls), w.Body.String())
 	}
 	byMRID := map[string]handler.DERControlListItem{}
 	for _, c := range got.Controls {
 		byMRID[c.MRID] = c
 	}
 	ga, gb := byMRID[a.MRID], byMRID[b.MRID]
+	if fx := byMRID["FIXTURE"]; !fx.IssuedExternally || fx.Origin != "" || ga.IssuedExternally || gb.IssuedExternally {
+		t.Errorf("issuedExternally: fixture %v (origin %q), a %v, b %v, want true with empty origin, false, false", fx.IssuedExternally, fx.Origin, ga.IssuedExternally, gb.IssuedExternally)
+	}
 	if ga.Href != a.Href || gb.Href != b.Href {
 		t.Fatalf("listed hrefs %q %q, want %q %q", ga.Href, gb.Href, a.Href, b.Href)
 	}

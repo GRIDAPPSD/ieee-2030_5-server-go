@@ -332,6 +332,11 @@ type DERControlView struct {
 	// Direction is "discharge" or "charge" from the sign of opModTargetW,
 	// and null for a control with no target or a zero one.
 	Direction *string `json:"direction"`
+	// IssuedExternally is true for a control in the store with no lifecycle
+	// record, one not issued through this API. Its Origin is empty and its
+	// lifecycle fields (ExecutesGrant) are unset; a cancel or supersede
+	// recorded elsewhere is not known here.
+	IssuedExternally bool `json:"issuedExternally"`
 }
 
 // DERControlCreated is the 201 body of POST /api/der/controls. Supersedes
@@ -967,15 +972,24 @@ func (h *AdminDERControlHandler) HandleList() http.HandlerFunc {
 					continue
 				}
 				lc, err := h.Lifecycles.Get(ctx, key, id)
+				external := false
 				if err != nil {
-					if errors.Is(err, store.ErrNotFound) {
-						continue // not issued through this API
+					if !errors.Is(err, store.ErrNotFound) {
+						h.internal(w, r, "load lifecycle")
+						return
 					}
-					h.internal(w, r, "load lifecycle")
-					return
+					// A control written straight to the store (an embedder
+					// that owns its own writes) has no record; it is listed
+					// with empty lifecycle fields, not skipped.
+					external = true
+				}
+				view := newDERControlView(scope, ctrl, lc, now)
+				if external {
+					view.IssuedExternally = true
+					view.Origin = ""
 				}
 				item := DERControlListItem{
-					DERControlView: newDERControlView(scope, ctrl, lc, now),
+					DERControlView: view,
 					Responses:      counts.forMRID(ctrl.MRID),
 				}
 				if ctrl.Interval != nil {

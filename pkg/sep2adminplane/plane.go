@@ -3,6 +3,7 @@ package sep2adminplane
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -78,7 +79,9 @@ type Config struct {
 	// the process exits; pass a persistent one to keep them.
 	DeviceProfiles store.DeviceProfileStore
 	// TLSMode is the cipher label /dashboard/data reports. Empty means
-	// "CCM-8", the only mode the protocol listener runs.
+	// "CCM-8", the only mode core's protocol listener runs. It is a display
+	// label the plane cannot check against the listener, so an embedder
+	// behind a proxy or on another suite must set it.
 	TLSMode string
 	// PEN is the IANA Private Enterprise Number in the low 32 bits of every
 	// DER control mRID the plane issues. Nil or 0 leaves DER control create
@@ -263,6 +266,7 @@ func adminStores(cfg Config, edition handler.SEP2Edition, deadline, grace time.D
 	stores.Sep2Edition = edition
 	// A typed-nil store counts as unset, or the routes would mount over it.
 	if store.IsAbsent(cfg.DeviceProfiles) {
+		log.Print("sep2adminplane: no DeviceProfiles store configured; device profile edits are kept in memory and are lost on restart")
 		stores.DeviceProfiles = memory.NewDeviceProfileStore()
 	} else {
 		stores.DeviceProfiles = cfg.DeviceProfiles
@@ -284,7 +288,8 @@ func adminStores(cfg Config, edition handler.SEP2Edition, deadline, grace time.D
 
 // tlsMode is the label the dashboard reports: the configured one, or CCM-8.
 func tlsMode(configured string) string {
-	if strings.TrimSpace(configured) == "" {
+	configured = strings.TrimSpace(configured)
+	if configured == "" {
 		return adminplane.TLSModeCCM8
 	}
 	return configured

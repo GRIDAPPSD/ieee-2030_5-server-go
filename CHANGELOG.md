@@ -20,17 +20,26 @@ optional fields to the exported `sep2adminplane.Config` (`DeviceProfiles`,
   plane now mounts `/api/device-profiles`, backed by an in-memory store unless
   the embedder passes one (a log line says edits are lost on restart), and
   `/dashboard/data` reports `TLSMode`, which defaults to `CCM-8` when empty
-  (#1344).
-- The admin DER control list includes controls written straight to the store,
-  marked `issuedExternally: true` with an empty `origin` and unset lifecycle
-  fields, instead of skipping them (#1344).
+  (#1344). `TLSMode` is a display label the plane cannot check against the
+  listener, so an embedder behind a proxy or on another cipher suite must set
+  it.
 
 ### Changed
 
 - `sep2server.NewStores()` builds `DERControls` as a `*memory.DERControlStore`,
   so the admin plane's DER control routes mount over its defaults (#1344).
 - The standalone server and embedded planes share one CCM-8 label, the
-  `TLSModeCCM8` constant. It is internal to the module, not exported (#1344).
+  `TLSModeCCM8` constant, which lives in an internal package and is not
+  exported (#1344).
+
+### Fixed
+
+- The admin DER control list includes controls written straight to the store,
+  marked `issuedExternally: true` with an empty `origin` and unset lifecycle
+  fields, instead of skipping them (#1344). Because such a control has an empty
+  lifecycle record and its event status is derived from that record, a
+  cancelled or superseded external control can be listed as scheduled or
+  active.
 
 ## [0.21.0] - 2026-12-15
 

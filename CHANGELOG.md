@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-18
+
+This entry covers `v0.22.0..v0.22.1` (2 merged pull requests: #1348, a
+documentation entry, and #1350, closing #1349). It is a PATCH release under the
+0.x carve-out: the range holds one `bug fix` and one `documentation` change,
+and no `feature` or `breaking` entry. No exported Go signature changes. One
+admin JSON output does change, see Fixed.
+
+### Fixed
+
+- The admin DER control list reports the stored terminal status of a control
+  written straight to the store: a cancelled, cancelled-with-randomization,
+  superseded or complete external control is no longer listed as scheduled or
+  active. A scheduled or active stored status still reads by timing, and a
+  control with a lifecycle record is unchanged (#1349). This closes the caveat
+  recorded under 0.22.0.
+- Every admin view now takes its status word from one table. The flow
+  reservation view changes as a result: EventStatus 5 reads `completed` (was
+  `complete`) and a reserved value reads `unknown` (was `status_N`). Statuses 3
+  and 5 read `cancelled` and `completed` in the DER control views instead of
+  `unknown` (#1349). A script that matched the old flow reservation words must
+  match the new ones.
+
 ## [0.22.0] - 2026-12-18
 
 This entry covers `v0.21.0..v0.22.0` (1 merged pull request, #1345, closing
@@ -1362,4 +1385,5 @@ read both releases first.
 [0.20.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.19.0...v0.20.0
 [0.21.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.20.0...v0.21.0
 [0.22.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.21.0...v0.22.0
-[Unreleased]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.22.0...HEAD
+[0.22.1]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.22.0...v0.22.1
+[Unreleased]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.22.1...HEAD

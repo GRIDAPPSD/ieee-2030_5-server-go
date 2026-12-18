@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-18
+
+This entry covers `v0.21.0..v0.22.0` (1 merged pull request, #1345, closing
+#1344). It is a MINOR release under the 0.x carve-out: the range adds two
+optional fields to the exported `sep2adminplane.Config` (`DeviceProfiles`,
+`TLSMode`), and nothing exported is removed or changed in signature.
+
+### Added
+
+- `sep2adminplane.Config.DeviceProfiles` and `Config.TLSMode`. An embedded admin
+  plane now mounts `/api/device-profiles`, backed by an in-memory store unless
+  the embedder passes one (a log line says edits are lost on restart), and
+  `/dashboard/data` reports `TLSMode`, which defaults to `CCM-8` when empty
+  (#1344). `TLSMode` is a display label the plane cannot check against the
+  listener, so an embedder behind a proxy or on another cipher suite must set
+  it.
+
+### Changed
+
+- `sep2server.NewStores()` builds `DERControls` as a `*memory.DERControlStore`,
+  so the admin plane's DER control routes mount over its defaults (#1344).
+- The standalone server and embedded planes share one CCM-8 label, the
+  `TLSModeCCM8` constant, which lives in an internal package and is not
+  exported (#1344).
+
+### Fixed
+
+- The admin DER control list includes controls written straight to the store,
+  marked `issuedExternally: true` with an empty `origin` and unset lifecycle
+  fields, instead of skipping them (#1344). Because such a control has an empty
+  lifecycle record and its event status is derived from that record, a
+  cancelled or superseded external control can be listed as scheduled or
+  active.
+
 ## [0.21.0] - 2026-12-15
 
 This entry covers `v0.20.0..v0.21.0` (19 merged pull requests). It is a MINOR
@@ -1327,4 +1361,5 @@ read both releases first.
 [0.19.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.18.0...v0.19.0
 [0.20.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.19.0...v0.20.0
 [0.21.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.20.0...v0.21.0
-[Unreleased]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.21.0...HEAD
+[0.22.0]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.21.0...v0.22.0
+[Unreleased]: https://github.com/GRIDAPPSD/ieee-2030_5-server-go/compare/v0.22.0...HEAD

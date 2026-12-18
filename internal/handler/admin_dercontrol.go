@@ -988,7 +988,7 @@ func (h *AdminDERControlHandler) HandleList() http.HandlerFunc {
 					view.IssuedExternally = true
 					view.Origin = ""
 					if st, ok := dercontrol.StoredTerminalStatus(ctrl.EventStatus); ok {
-						view.EventStatus = EventStatusView{CurrentStatus: st.CurrentStatus, Status: eventStatusName(st.CurrentStatus), DateTime: st.DateTime}
+						view.EventStatus = eventStatusView(st)
 					}
 				}
 				item := DERControlListItem{
@@ -1241,7 +1241,7 @@ func newDERControlView(scope dercontrol.Scope, ctrl sep2.DERControl, lc dercontr
 		v.Interval = IntervalView{Start: ctrl.Interval.Start, Duration: ctrl.Interval.Duration}
 		v.Ended = dercontrol.IntervalEnded(ctrl.Interval, now)
 		st := dercontrol.DeriveStatus(now, ctrl.CreationTime, ctrl.Interval.Start, lc)
-		v.EventStatus = EventStatusView{CurrentStatus: st.CurrentStatus, Status: eventStatusName(st.CurrentStatus), DateTime: st.DateTime}
+		v.EventStatus = eventStatusView(st)
 	}
 	return v
 }
@@ -1252,6 +1252,12 @@ func controlBaseViews(b *sep2.DERControlBase) (string, DERControlBaseView, Funct
 	return dercontrol.TypeName(b), dercontrol.BaseView(b), FunctionsView(dercontrol.FunctionValues(b))
 }
 
+// statusCompleted is the word for an Active control that has ended and for
+// EventStatus 5. The admin UI matches it in the events timeline.
+const statusCompleted = "completed"
+
+// eventStatusName is the one table of status words every admin view serves.
+// A value it does not define reads "unknown", the word the UI already handles.
 func eventStatusName(s uint8) string {
 	switch s {
 	case sep2.EventStatusScheduled:
@@ -1263,10 +1269,14 @@ func eventStatusName(s uint8) string {
 	case sep2.EventStatusSuperseded:
 		return "superseded"
 	case sep2.EventStatusComplete:
-		return "completed"
+		return statusCompleted
 	default:
 		return "unknown"
 	}
+}
+
+func eventStatusView(st sep2.EventStatus) EventStatusView {
+	return EventStatusView{CurrentStatus: st.CurrentStatus, Status: eventStatusName(st.CurrentStatus), DateTime: st.DateTime}
 }
 
 // responseCountIndex holds Response counts for one device, keyed by the

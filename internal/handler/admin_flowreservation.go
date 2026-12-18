@@ -641,24 +641,7 @@ func eventStatusOf(es *sep2.EventStatus) *frEventStatus {
 	if es == nil {
 		return nil
 	}
-	return &frEventStatus{CurrentStatus: es.CurrentStatus, Status: eventStatusWord(es.CurrentStatus), DateTime: es.DateTime}
-}
-
-func eventStatusWord(s uint8) string {
-	switch s {
-	case sep2.EventStatusScheduled:
-		return "scheduled"
-	case sep2.EventStatusActive:
-		return "active"
-	case sep2.EventStatusCancelled:
-		return "cancelled"
-	case sep2.EventStatusSuperseded:
-		return "superseded"
-	case sep2.EventStatusComplete:
-		return "complete"
-	default:
-		return fmt.Sprintf("status_%d", s)
-	}
+	return &frEventStatus{CurrentStatus: es.CurrentStatus, Status: eventStatusName(es.CurrentStatus), DateTime: es.DateTime}
 }
 
 func (h *AdminFlowReservationHandler) responseView(ctx context.Context, edevID, id string, resp sep2.FlowReservationResponse) (FlowReservationResponseView, error) {

@@ -1103,28 +1103,38 @@ func TestDERControlCreate_UndoFailureWithoutControlIsPlain500(t *testing.T) {
 }
 
 // #1349: a control with no lifecycle record reports the terminal status
-// stored on it; a non-terminal stored status keeps the derived one.
+// stored on it; a non-terminal stored status keeps the derived one; a control
+// with a lifecycle record ignores the stored status.
 func TestDERControlList_ExternalControlReportsStoredTerminalStatus(t *testing.T) {
 	d := newDCHarness(t, ptrU32(dcPEN))
 	ctx := context.Background()
 	d.seedProgram(t, dcDevice, "0", "1", "PROGRAM-1", 2, true)
-	start := futureStart(600)
+	now := time.Now().Unix()
+	future, past := futureStart(600), now-3600
 
-	seed := func(id string, stored uint8) {
+	seed := func(id string, start int64, stored uint8, withRecord bool) {
 		t.Helper()
 		var c sep2.DERControl
 		c.MRID = strings.ToUpper(id)
 		c.Href = "/edev/0/fsa/0/derp/0/derc/" + id
 		c.CreationTime = start - 60
-		c.Interval = &sep2.DateTimeInterval{Start: start, Duration: 300}
-		c.EventStatus = &sep2.EventStatus{CurrentStatus: stored, DateTime: start - 30}
+		c.Interval = &sep2.DateTimeInterval{Start: start, Duration: 7200}
+		c.EventStatus = &sep2.EventStatus{CurrentStatus: stored, DateTime: 4242}
 		if err := d.controls.Create(ctx, "0/0/0", id, c); err != nil {
 			t.Fatal(err)
 		}
+		if withRecord {
+			if err := d.lifecycles.Create(ctx, "0/0/0", id, dercontrol.LifecycleRecord{}); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	seed("cancelled", sep2.EventStatusCancelled)
-	seed("superseded", sep2.EventStatusSuperseded)
-	seed("scheduled", sep2.EventStatusScheduled)
+	seed("cancelled", future, sep2.EventStatusCancelled, false)
+	seed("superseded", future, sep2.EventStatusSuperseded, false)
+	seed("complete", future, sep2.EventStatusComplete, false)
+	seed("sched-future", future, sep2.EventStatusScheduled, false)
+	seed("sched-past", past, sep2.EventStatusScheduled, false)
+	seed("withrecord", future, sep2.EventStatusCancelled, true)
 
 	w := d.do(t, http.MethodGet, "/api/der/controls?device=0", "")
 	if w.Code != http.StatusOK {
@@ -1141,20 +1151,23 @@ func TestDERControlList_ExternalControlReportsStoredTerminalStatus(t *testing.T)
 	for _, tc := range []struct {
 		mrid, name string
 		current    uint8
+		dateTime   int64
+		external   bool
 	}{
-		{"CANCELLED", "cancelled", sep2.EventStatusCancelled},
-		{"SUPERSEDED", "superseded", sep2.EventStatusSuperseded},
-		{"SCHEDULED", "scheduled", sep2.EventStatusScheduled},
+		{"CANCELLED", "cancelled", sep2.EventStatusCancelled, 4242, true},
+		{"SUPERSEDED", "superseded", sep2.EventStatusSuperseded, 4242, true},
+		{"COMPLETE", "completed", sep2.EventStatusComplete, 4242, true},
+		// Derived, not stored: scheduled reads creationTime, active reads the start.
+		{"SCHED-FUTURE", "scheduled", sep2.EventStatusScheduled, future - 60, true},
+		{"SCHED-PAST", "active", sep2.EventStatusActive, past, true},
+		{"WITHRECORD", "scheduled", sep2.EventStatusScheduled, future - 60, false},
 	} {
 		c, ok := byMRID[tc.mrid]
-		if !ok || !c.IssuedExternally {
-			t.Fatalf("%s: listed %v, issuedExternally %v, want listed and external", tc.mrid, ok, c.IssuedExternally)
+		if !ok || c.IssuedExternally != tc.external {
+			t.Fatalf("%s: listed %v, issuedExternally %v, want listed and %v", tc.mrid, ok, c.IssuedExternally, tc.external)
 		}
-		if c.EventStatus.CurrentStatus != tc.current || c.EventStatus.Status != tc.name {
-			t.Errorf("%s: currentStatus %d status %q, want %d %q", tc.mrid, c.EventStatus.CurrentStatus, c.EventStatus.Status, tc.current, tc.name)
+		if c.EventStatus.CurrentStatus != tc.current || c.EventStatus.Status != tc.name || c.EventStatus.DateTime != tc.dateTime {
+			t.Errorf("%s: %+v, want currentStatus %d status %q dateTime %d", tc.mrid, c.EventStatus, tc.current, tc.name, tc.dateTime)
 		}
-	}
-	if dt := byMRID["CANCELLED"].EventStatus.DateTime; dt != start-30 {
-		t.Errorf("cancelled dateTime = %d, want the stored %d", dt, start-30)
 	}
 }

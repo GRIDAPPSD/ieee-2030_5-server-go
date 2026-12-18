@@ -369,7 +369,7 @@ func fsaCopyLifecycle(ctx context.Context, lifecycles DERControlLifecycleReader,
 func controlStatusName(ctrl sep2.DERControl, lc dercontrol.LifecycleRecord, now int64) string {
 	st := dercontrol.DeriveStatus(now, ctrl.CreationTime, ctrl.Interval.Start, lc)
 	if st.CurrentStatus == sep2.EventStatusActive && dercontrol.ControlState(ctrl, lc, true, now) == dercontrol.Retired {
-		return "completed"
+		return statusCompleted
 	}
 	return eventStatusName(st.CurrentStatus)
 }
